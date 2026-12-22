@@ -12,6 +12,7 @@ Carnet de sport perso, en web app installable (PWA) : programme de la semaine, s
 |---|---|
 | `index.html` | Coquille de l'app |
 | `app.js` | Vues, routeur, logique (séances, minuteur, graphiques…) |
+| `themes.js` | Coloris de l'app (palettes) |
 | `sync.js` | Synchronisation locale ⇄ Supabase (envoi des différences uniquement) |
 | `exercises.js` | Catalogue d'exercices + conseils |
 | `diagrams.js` | Schémas SVG animés (cinématique inverse) |

@@ -18,8 +18,8 @@ const { DIAGRAMS, diagramSVG, animateDiagram, stopDiagram } = (() => {
 'use strict';
 
 const DG = {
-  body: '#ff8fb8', far: '#b9577f', head: '#ffa8c8',
-  mFill: '#4a2034', mStroke: '#a8607f', mLight: '#e3a0bc', cable: '#d79ab3', floor: '#4a2434', trail: '#ff8fb8',
+  body: 'var(--accent)', far: 'var(--dg-far)', head: 'var(--dg-head)',
+  mFill: 'var(--dg-fill)', mStroke: 'var(--dg-stroke)', mLight: 'var(--dg-light)', cable: 'var(--dg-light)', floor: 'var(--line)', trail: 'var(--accent)',
 };
 const L = { torso: 38, thigh: 29.5, shin: 29.5, upper: 22, fore: 21, neck: 13 };
 
@@ -230,7 +230,7 @@ function arrowsSVG(kind) {
   const x = 150, y = 40;
   const leg = (dx, rot) => `<line x1="${x}" y1="${y - 8}" x2="${x + dx}" y2="${y + 18}" stroke="${DG.body}" stroke-width="6" stroke-linecap="round" transform="rotate(${rot} ${x} ${y - 8})"/>`;
   const arr = (x1, x2) => `<path d="M${x1},${y + 30} L${x2},${y + 30}" stroke="${DG.trail}" stroke-width="2" marker-end="url(#ah)"/>`;
-  return `<circle cx="${x}" cy="${y + 8}" r="30" fill="#2a1220" stroke="${DG.floor}"/>
+  return `<circle cx="${x}" cy="${y + 8}" r="30" fill="var(--surface)" stroke="${DG.floor}"/>
     ${leg(-6, out ? 14 : 0)}${leg(6, out ? -14 : 0)}
     ${out ? arr(x - 6, x - 22) + arr(x + 6, x + 22) : arr(x - 22, x - 6) + arr(x + 22, x + 6)}`;
 }

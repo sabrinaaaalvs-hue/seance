@@ -1,12 +1,12 @@
 // Cache hors-ligne : l'app fonctionne même sans réseau à la salle.
 // Incrémente CACHE à chaque mise à jour des fichiers.
-const CACHE = 'seance-v6';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './sync.js', './config.js', './exercises.js', './foods.js', './diagrams.js', './manifest.webmanifest',
+const CACHE = 'seance-v7';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './themes.js', './sync.js', './config.js', './exercises.js', './foods.js', './diagrams.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

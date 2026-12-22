@@ -233,12 +233,12 @@ function chart(points, unit) {
   const iMax = ys.indexOf(max), last = pts.length - 1;
   const anchor = x => (x < 40 ? 'start' : x > W - 40 ? 'end' : 'middle');
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8fb8" stop-opacity=".28"/><stop offset="1" stop-color="#ff8fb8" stop-opacity="0"/></linearGradient></defs>
-    <line x1="${pl}" x2="${W - pr}" y1="${Y(max)}" y2="${Y(max)}" stroke="#4a2434" stroke-dasharray="3 4"/>
-    <line x1="${pl}" x2="${W - pr}" y1="${Y(min)}" y2="${Y(min)}" stroke="#4a2434" stroke-dasharray="3 4"/>
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+    <line x1="${pl}" x2="${W - pr}" y1="${Y(max)}" y2="${Y(max)}" stroke="var(--line)" stroke-dasharray="3 4"/>
+    <line x1="${pl}" x2="${W - pr}" y1="${Y(min)}" y2="${Y(min)}" stroke="var(--line)" stroke-dasharray="3 4"/>
     <path d="${area}" fill="url(#g)"/>
-    <path d="${line}" fill="none" stroke="#ff8fb8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === last ? 4.5 : 2.5}" fill="${i === last ? '#ff8fb8' : '#170a10'}" stroke="#ff8fb8" stroke-width="1.5"/>`).join('')}
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === last ? 4.5 : 2.5}" fill="${i === last ? 'var(--accent)' : 'var(--bg)'}" stroke="var(--accent)" stroke-width="1.5"/>`).join('')}
     ${iMax !== last ? `<text class="val" x="${pts[iMax][0]}" y="${pts[iMax][1] - 9}" text-anchor="${anchor(pts[iMax][0])}">${fmt(max)}</text>` : ''}
     <text class="val" x="${pts[last][0]}" y="${pts[last][1] - 10}" text-anchor="end">${fmt(ys[last])} ${unit}</text>
     <text x="${pl}" y="${H - 6}">${fmtDate(points[0].x)}</text>
@@ -656,9 +656,9 @@ function renderRecipeEdit(id) {
 let bodyMetric = 'weight';
 
 function bmiInfo(bmi) {
-  if (bmi < 18.5) return ['Poids insuffisant', '#6aa7ff'];
+  if (bmi < 18.5) return ['Poids insuffisant', 'var(--info)'];
   if (bmi < 25) return ['Corpulence normale', 'var(--good)'];
-  if (bmi < 30) return ['Surpoids', '#ffc857'];
+  if (bmi < 30) return ['Surpoids', 'var(--warn)'];
   return ['Obésité', 'var(--danger)'];
 }
 
@@ -769,10 +769,21 @@ function accountCard() {
 }
 
 /* ---------- Réglages ---------- */
+function themeCard() {
+  const cur = Themes.current();
+  return `<div class="card">
+    <h3>Coloris</h3>
+    <p class="muted small" style="margin:4px 0 14px">Choisis l'ambiance de ton app.</p>
+    <div class="themes">${Object.entries(Themes.list).map(([id, t]) => `<button class="theme-opt ${id === cur ? 'on' : ''}" data-act="set-theme" data-id="${id}" aria-pressed="${id === cur}">
+      <i style="background:${t.bg};--dot:linear-gradient(135deg, ${t.grad[0]}, ${t.grad[1]})"></i>${h(t.name)}</button>`).join('')}</div>
+  </div>`;
+}
+
 function renderSettings() {
   const le = db.settings.lastExport;
   return `${topBar('Réglages', { backTo: '#/home' })}
     ${accountCard()}
+    ${themeCard()}
     <div class="card">
       <h3>Temps de repos par défaut</h3>
       <p class="muted small" style="margin:4px 0 12px">Le minuteur se lance quand tu valides une série.</p>
@@ -780,7 +791,7 @@ function renderSettings() {
     </div>
     <div class="card">
       <h3>Sauvegarde</h3>
-      <p class="muted small" style="margin:4px 0 12px">Tes données sont uniquement sur ce téléphone. Exporte-les régulièrement (dans Fichiers, Drive…) pour ne rien perdre si tu changes de téléphone ou vides ton navigateur.<br>
+      <p class="muted small" style="margin:4px 0 12px">${Cloud.user ? 'Tes données sont déjà sauvegardées sur ton compte. Tu peux aussi en garder une copie dans un fichier.' : 'Tes données sont uniquement sur ce téléphone. Exporte-les régulièrement (dans Fichiers, Drive…) pour ne rien perdre si tu changes de téléphone ou vides ton navigateur.'}<br>
       Dernier export : <b style="color:var(--text)">${le ? new Date(le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'jamais'}</b></p>
       <div class="stack">
         <button class="btn primary" data-act="export">Exporter mes données</button>
@@ -1109,6 +1120,7 @@ const actions = {
   },
   metric: el => { bodyMetric = el.dataset.m; render(); },
 
+  'set-theme': el => { Themes.set(el.dataset.id); render(); },
   'set-rest': el => { db.settings.rest = +el.dataset.sec; save(); render(); },
   login: async () => {
     if (!navigator.onLine) { toast('Pas de connexion internet'); return; }
