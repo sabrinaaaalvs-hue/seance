@@ -270,10 +270,26 @@ function estimateMin(items) {
   return Math.max(5, Math.round(sets * (db.settings.rest + 45) / 300) * 5);
 }
 
-function heroHTML({ eyebrow, title, text, exIds, cta }) {
-  const lead = exIds.map(exById).find(e => DIAGRAMS[e.name]);
+// Fleur de la semaine : elle fleurit au fil des séances, complète quand l'objectif est atteint
+function flowerSVG(done, goal) {
+  const per = goal ? Math.ceil(5 / goal) : 5;       // au moins 5 pétales, même avec peu de séances
+  const n = goal ? goal * per : 5;
+  const on = Math.min(n, done * per);
+  const w = Math.min(1.15, 6.4 / n);
+  const petal = (i, cls) => `<path class="${cls}" d="M0,-20 C${34 * w},-40 ${36 * w},-88 0,-94 C${-36 * w},-88 ${-34 * w},-40 0,-20z" transform="rotate(${i * 360 / n})"/>`;
+  const all = Array.from({ length: n }, (_, i) => i);
+  return `<svg class="flower" viewBox="-100 -100 200 200" role="img" aria-label="${goal ? `${done} séance${done > 1 ? 's' : ''} sur ${goal} cette semaine` : 'Aucune séance prévue'}">
+    <defs><linearGradient id="petal" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--petal-1)"/><stop offset="1" stop-color="var(--petal-2)"/></linearGradient></defs>
+    ${all.filter(i => i >= on).map(i => petal(i, 'off')).join('')}${all.filter(i => i < on).map(i => petal(i, 'on')).join('')}
+    <circle r="27" class="heart"/>${goal ? `<text y="7">${done}/${goal}</text>` : ''}
+  </svg>`;
+}
+
+function heroHTML({ eyebrow, title, text, cta }) {
+  const dates = startOfWeekDates();
+  const done = new Set(db.sessions.filter(s => s.date >= dates[0] && s.date <= dates[6]).map(s => s.date)).size;
   return `<section class="hero-now">
-    ${lead ? `<div class="hero-fig diagram" data-dg="${h(lead.name)}">${diagramSVG(lead.name, 0)}</div>` : ''}
+    ${flowerSVG(done, db.program.filter(d => d.items.length).length)}
     <p class="eyebrow accent">${eyebrow}</p>
     <h2>${h(title)}</h2>
     <p class="hero-text">${text}</p>
@@ -284,13 +300,12 @@ function heroHTML({ eyebrow, title, text, exIds, cta }) {
 function homeHero(dates) {
   const di = dayIdx();
   const day = db.program[di];
-  const ids = items => items.map(i => i.exId);
   const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
   if (db.active) {
     const sets = db.active.entries.flatMap(e => e.sets);
     return [heroHTML({
-      eyebrow: 'Séance en cours', title: db.active.title, exIds: ids(db.active.entries),
+      eyebrow: 'Séance en cours', title: db.active.title,
       text: sets.length ? `${sets.filter(s => s.done).length} séries validées sur ${sets.length}` : 'Ajoute ton premier exercice',
       cta: '<a class="btn primary" href="#/session">Reprendre la séance</a>',
     }), []];
@@ -300,14 +315,14 @@ function homeHero(dates) {
   if (done) {
     const st = sessionStats(done);
     return [heroHTML({
-      eyebrow: 'C\'est fait pour aujourd\'hui', title: `Bravo ! ${done.title}`, exIds: ids(done.entries),
+      eyebrow: 'C\'est fait pour aujourd\'hui', title: `Bravo ! ${done.title}`,
       text: [plural(st.sets, 'série'), st.vol ? `${Math.round(st.vol).toLocaleString('fr-FR')} kg soulevés` : '', done.duration ? `${done.duration} min` : ''].filter(Boolean).join(' · '),
       cta: `<a class="btn" href="#/log/${done.id}">Revoir ma séance</a>`,
     }), []];
   }
 
   if (day.items.length) return [heroHTML({
-    eyebrow: 'Au programme aujourd\'hui', title: day.name || 'Séance', exIds: ids(day.items),
+    eyebrow: 'Au programme aujourd\'hui', title: day.name || 'Séance',
     text: `${plural(day.items.length, 'exercice')} · environ ${estimateMin(day.items)} min`,
     cta: `<button class="btn primary" data-act="start" data-day="${di}">Commencer la séance</button>`,
   }), day.items];
@@ -317,13 +332,13 @@ function homeHero(dates) {
   if (off) {
     const ni = (di + off) % 7, next = db.program[ni];
     return [heroHTML({
-      eyebrow: 'Repos aujourd\'hui', title: next.name || 'Séance', exIds: ids(next.items),
+      eyebrow: 'Repos aujourd\'hui', title: next.name || 'Séance',
       text: `Ta prochaine séance, ${off === 1 ? 'demain' : DAYS[ni].toLowerCase()} · environ ${estimateMin(next.items)} min`,
       cta: `<div class="btn-row"><a class="btn" href="#/day/${ni}">Voir la séance</a><button class="btn ghost" data-act="start" data-day="">Séance libre</button></div>`,
     }), next.items];
   }
   return [heroHTML({
-    eyebrow: 'Ton programme est vide', title: 'Prépare ta semaine', exIds: [db.exercises.find(e => e.name === 'Goblet squat')?.id],
+    eyebrow: 'Ton programme est vide', title: 'Prépare ta semaine',
     text: 'Choisis tes jours et tes exercices, l\'app te guidera ensuite.',
     cta: '<div class="btn-row"><a class="btn primary" href="#/train">Mon programme</a><button class="btn ghost" data-act="start" data-day="">Séance libre</button></div>',
   }), []];
@@ -369,7 +384,7 @@ function renderHome() {
     ${hero}
     ${items.length ? `<div class="lineup">${items.map(it => {
       const ex = exById(it.exId);
-      return `<button data-act="ex-info" data-id="${ex.id}">${thumbImg(ex, 84)}<b>${h(ex.name)}</b><small>${h(it.sets || 3)} × ${h(it.reps || '–')}</small></button>`;
+      return `<button data-act="ex-info" data-id="${ex.id}"><b>${h(ex.name)}</b><span>${h(it.sets || 3)} × ${h(it.reps || '–')}</span></button>`;
     }).join('')}</div>` : ''}
     ${homeFacts()}`;
 }

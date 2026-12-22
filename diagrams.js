@@ -213,14 +213,26 @@ function itemSVG(it, J, front) {
   return '';
 }
 
+// Queue de cheval : part de l'arrière de la tête et retombe selon la position du corps
+function hairSVG(J) {
+  const [ux, uy] = J.td, fx = -uy, fy = ux;          // u = vers le haut du corps, f = devant soi
+  const lying = Math.max(0, -fy), prone = Math.max(0, fy);
+  const x = J.h[0] - fx * 8 + ux * 5, y = J.h[1] - fy * 8 + uy * 5;
+  const dx = (1 - lying) * (-fx * 7) + lying * ux * 19 + prone * ux * 15;
+  const dy = (1 - lying) * (20 - fy * 7) + lying * uy * 19;
+  const cx = x - fx * 8 + ux * 3, cy = y - fy * 8 + uy * 3;
+  return `<path d="M${f1(x)},${f1(y)} Q${f1(cx)},${f1(cy)} ${f1(x + dx)},${f1(y + dy)}" fill="none" stroke="${DG.far}" stroke-width="6.5" stroke-linecap="round"/>`;
+}
+
 function bodySVG(J, ghost) {
   const c = ghost ? DG.far : DG.body;
   let s = '';
-  if (J.k2 && !ghost) s += ln(J.p, J.k2, 11, DG.far) + ln(J.k2, J.f2, 9, DG.far);
-  s += ln(J.p, J.n, 15, c);
-  s += ln(J.p, J.k, 12, c) + ln(J.k, J.f, 10, c);
+  if (J.k2 && !ghost) s += ln(J.p, J.k2, 10, DG.far) + ln(J.k2, J.f2, 7.5, DG.far);
+  s += hairSVG(J);
+  s += ln(J.p, J.n, 12, c);
+  s += ln(J.p, J.k, 11, c) + ln(J.k, J.f, 8, c);
   s += `<circle cx="${f1(J.h[0])}" cy="${f1(J.h[1])}" r="10" fill="${ghost ? DG.far : DG.head}"/>`;
-  s += ln(J.n, J.e, 9, c) + ln(J.e, J.w, 8, c);
+  s += ln(J.n, J.e, 7, c) + ln(J.e, J.w, 6, c);
   return s;
 }
 

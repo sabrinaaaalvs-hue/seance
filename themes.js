@@ -30,6 +30,7 @@ const Themes = (() => {
       '--text': t.text, '--muted': t.muted, '--accent': t.accent, '--accent-ink': t.ink,
       '--accent-soft': alpha(t.accent, .14), '--accent-line': alpha(t.accent, .32),
       '--accent-grad': `linear-gradient(135deg, ${t.grad[0]}, ${t.grad[1]})`,
+      '--petal-1': t.grad[1], '--petal-2': t.grad[0],
       '--bg-veil': alpha(t.bg, .92),
       '--hero': t.deep, '--tile-1': mix(t.surface, t.deep, t.light ? .55 : .4), '--tile-2': t.surface,
       '--rest-bg': mix(t.surface, t.deep, .5),

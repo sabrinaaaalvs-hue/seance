@@ -16,6 +16,7 @@
   --bg-veil: rgba(23, 10, 16, .92);
   --hero: #5c1431; --tile-1: #3a1223; --tile-2: #241119; --rest-bg: #401325;
   --outline: #804460; --placeholder: #8c6a79; --status: #170a10;
+  --petal-1: #f0699c; --petal-2: #ffa8c8;
   --warn: #ffc857; --info: #6aa7ff;
   --radius: 16px;
   --tabbar-h: 64px;
@@ -393,17 +394,19 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--safe
   padding: 6px 20px 20px; border-radius: 28px;
   background: linear-gradient(180deg, var(--hero), var(--surface) 88%);
 }
-.hero-fig.diagram { background: none; border: 0; border-radius: 0; padding: 0; max-width: 300px; margin: 0 auto 10px; }
+.flower { display: block; width: 208px; margin: 14px auto 16px; }
+.flower .off { fill: var(--accent); fill-opacity: .13; stroke: var(--accent); stroke-opacity: .3; stroke-width: 1.2; }
+.flower .on { fill: url(#petal); stroke: var(--hero); stroke-width: 1.5; }
+.flower .heart { fill: var(--surface); }
+.flower text { fill: var(--text); font: 700 20px/1 inherit; font-size: 20px; font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
 .hero-now h2 { margin: 0; font-size: 32px; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
 .hero-text { margin: 8px 0 18px; color: var(--text); opacity: .8; font-size: 15px; }
 .hero-now .btn:not(.primary):not(.ghost) { background: var(--accent-soft); }
 
-.lineup { display: flex; gap: 12px; overflow-x: auto; margin: 16px -16px 0; padding: 0 16px 4px; scrollbar-width: none; scroll-padding: 16px; scroll-snap-type: x proximity; }
-.lineup::-webkit-scrollbar { display: none; }
-.lineup button { display: flex; flex-direction: column; align-items: flex-start; flex: none; width: 84px; padding: 0; border: 0; background: none; text-align: left; scroll-snap-align: start; }
-.lineup .thumb { border-radius: 18px; margin-bottom: 7px; }
-.lineup b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.25; font-weight: 600; }
-.lineup small { font-size: 12px; color: var(--muted); }
+.lineup { margin-top: 14px; }
+.lineup button { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; width: 100%; min-height: 44px; padding: 10px 4px; border: 0; background: none; text-align: left; }
+.lineup b { font-weight: 600; }
+.lineup span { flex: none; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
 
 .facts { margin-top: 18px; }
 .fact {
