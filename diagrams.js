@@ -279,6 +279,7 @@ function animateDiagram(el, name) {
   stopDiagram();
   const def = DIAGRAMS[name];
   if (!el || !def) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // schéma fixe si la personne limite les animations
   const period = 2600, t0 = performance.now();
   const frame = now => {
     if (!el.isConnected) return stopDiagram();

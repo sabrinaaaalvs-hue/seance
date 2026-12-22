@@ -71,7 +71,6 @@ main {
   padding: 16px;
   margin-bottom: 12px;
 }
-.card.hero { background: linear-gradient(160deg, var(--hero), var(--surface) 70%); border: 1px solid var(--accent-line); }
 .card.link { display: block; }
 .card.link:active { background: var(--surface-2); }
 .card.today { outline: 1.5px solid var(--accent); }
@@ -92,16 +91,6 @@ main {
 .stat { background: var(--surface); border-radius: var(--radius); padding: 14px 16px; }
 .stat b { display: block; font-size: 26px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 13px; color: var(--muted); }
-
-.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 14px; }
-.week div { text-align: center; font-size: 12px; color: var(--muted); }
-.week i {
-  display: block; width: 30px; height: 30px; margin: 4px auto 0;
-  border-radius: 50%; border: 1.5px dashed var(--line);
-}
-.week .planned i { border: 1.5px solid var(--outline); }
-.week .done i { background: var(--accent); border-color: var(--accent); }
-.week .is-today { color: var(--text); font-weight: 700; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -386,3 +375,44 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--safe
 .theme-opt.on { color: var(--text); }
 .theme-opt.on i { outline-color: var(--accent); }
 .theme-opt:focus-visible i { outline-color: var(--text); }
+
+/* ---------- Accueil ---------- */
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 14px; }
+.wk a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0 7px; border-radius: 14px; color: var(--muted); }
+.wk span { font-size: 12px; }
+.wk b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wk i { width: 16px; height: 16px; display: grid; place-items: center; font: 700 10px/1 inherit; font-style: normal; }
+.wk i::before { width: 6px; height: 6px; border-radius: 50%; }
+.wk .planned b, .wk .done b { color: var(--text); }
+.wk .planned i::before { content: ""; background: var(--accent); }
+.wk .done i { border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 10px; }
+.wk .now { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.wk .now b { color: var(--text); font-weight: 800; }
+
+.hero-now {
+  padding: 6px 20px 20px; border-radius: 28px;
+  background: linear-gradient(180deg, var(--hero), var(--surface) 88%);
+}
+.hero-fig.diagram { background: none; border: 0; border-radius: 0; padding: 0; max-width: 300px; margin: 0 auto 10px; }
+.hero-now h2 { margin: 0; font-size: 32px; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
+.hero-text { margin: 8px 0 18px; color: var(--text); opacity: .8; font-size: 15px; }
+.hero-now .btn:not(.primary):not(.ghost) { background: var(--accent-soft); }
+
+.lineup { display: flex; gap: 12px; overflow-x: auto; margin: 16px -16px 0; padding: 0 16px 4px; scrollbar-width: none; scroll-padding: 16px; scroll-snap-type: x proximity; }
+.lineup::-webkit-scrollbar { display: none; }
+.lineup button { display: flex; flex-direction: column; align-items: flex-start; flex: none; width: 84px; padding: 0; border: 0; background: none; text-align: left; scroll-snap-align: start; }
+.lineup .thumb { border-radius: 18px; margin-bottom: 7px; }
+.lineup b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.25; font-weight: 600; }
+.lineup small { font-size: 12px; color: var(--muted); }
+
+.facts { margin-top: 18px; }
+.fact {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 11px 4px;
+  border: 0; border-top: 1px solid var(--line); background: none; text-align: left;
+}
+.fact small { display: block; font-size: 13px; color: var(--muted); }
+.fact b { font-size: 17px; font-weight: 600; }
+.fact-end { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.fact-emoji { font-size: 28px; line-height: 1; }
+.spark { width: 74px; height: 30px; flex: none; }
+.hero-now .btn-row .btn { padding: 12px 8px; text-align: center; }

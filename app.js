@@ -247,54 +247,131 @@ function chart(points, unit) {
 }
 
 /* ---------- Vues ---------- */
-function renderHome() {
+/* Accueil : semaine, séance du jour en vedette, repères */
+function startOfWeekDates() {
+  const monday = new Date(todayISO() + 'T12:00').getTime() - dayIdx() * 864e5;
+  return DAYS.map((_, i) => isoOf(monday + i * 864e5));
+}
+
+function homeWeek(dates) {
+  const today = todayISO();
+  return `<nav class="wk" aria-label="Ma semaine">${dates.map((d, i) => {
+    const done = db.sessions.find(s => s.date === d);
+    const planned = db.program[i].items.length > 0;
+    const state = done ? 'séance faite' : planned ? 'séance prévue' : 'repos';
+    return `<a href="${done ? '#/log/' + done.id : '#/day/' + i}" class="${done ? 'done' : planned ? 'planned' : ''} ${d === today ? 'now' : ''}" ${d === today ? 'aria-current="date"' : ''} aria-label="${DAYS[i]} : ${state}">
+      <span>${DAYS_SHORT[i]}</span><b>${+d.slice(8)}</b><i>${done ? '✓' : ''}</i></a>`;
+  }).join('')}</nav>`;
+}
+
+// Durée estimée : repos entre les séries + environ 45 s d'effort par série
+function estimateMin(items) {
+  const sets = items.reduce((n, it) => n + (num(it.sets) || 3), 0);
+  return Math.max(5, Math.round(sets * (db.settings.rest + 45) / 300) * 5);
+}
+
+function heroHTML({ eyebrow, title, text, exIds, cta }) {
+  const lead = exIds.map(exById).find(e => DIAGRAMS[e.name]);
+  return `<section class="hero-now">
+    ${lead ? `<div class="hero-fig diagram" data-dg="${h(lead.name)}">${diagramSVG(lead.name, 0)}</div>` : ''}
+    <p class="eyebrow accent">${eyebrow}</p>
+    <h2>${h(title)}</h2>
+    <p class="hero-text">${text}</p>
+    ${cta}
+  </section>`;
+}
+
+function homeHero(dates) {
   const di = dayIdx();
   const day = db.program[di];
-  const today = todayISO();
-  const monday = isoOf(Date.now() - di * 864e5);
-  const weekDates = DAYS.map((_, i) => isoOf(new Date(monday + 'T12:00').getTime() + i * 864e5));
-  const doneDates = new Set(db.sessions.map(s => s.date));
-  const weekDone = db.sessions.filter(s => s.date >= weekDates[0] && s.date <= weekDates[6]).length;
-  const planned = db.program.filter(d => d.items.length).length;
-  const lastW = [...db.body.entries].filter(e => e.weight != null).sort((a, b) => a.date.localeCompare(b.date)).pop();
-  const lastExp = db.settings.lastExport;
-  const needBackup = db.sessions.length > 0 && (!lastExp || Date.now() - lastExp > 14 * 864e5);
+  const ids = items => items.map(i => i.exId);
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
-  let todayCard;
   if (db.active) {
-    todayCard = `<div class="card hero">
-      <p class="eyebrow accent">Séance en cours</p>
-      <h2>${h(db.active.title)}</h2>
-      <p class="muted small" style="margin:0 0 14px">Commencée à ${new Date(db.active.startedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
-      <a class="btn primary" href="#/session">Reprendre la séance</a>
-    </div>`;
-  } else if (day.items.length) {
-    todayCard = `<div class="card hero">
-      <p class="eyebrow accent">Aujourd'hui · ${DAYS[di]}</p>
-      <h2>${h(day.name || 'Séance')}</h2>
-      <div class="chips" style="margin:8px 0 16px">${day.items.map(i => `<span class="chip">${h(exById(i.exId).name)}</span>`).join('')}</div>
-      <button class="btn primary" data-act="start" data-day="${di}">Commencer la séance</button>
-    </div>`;
-  } else {
-    todayCard = `<div class="card hero">
-      <p class="eyebrow accent">Aujourd'hui · ${DAYS[di]}</p>
-      <h2>Jour de repos 😌</h2>
-      <p class="muted small" style="margin:0 0 14px">Rien de prévu au programme. Tu peux quand même lancer une séance libre.</p>
-      <button class="btn ghost" data-act="start" data-day="">Séance libre</button>
-    </div>`;
+    const sets = db.active.entries.flatMap(e => e.sets);
+    return [heroHTML({
+      eyebrow: 'Séance en cours', title: db.active.title, exIds: ids(db.active.entries),
+      text: sets.length ? `${sets.filter(s => s.done).length} séries validées sur ${sets.length}` : 'Ajoute ton premier exercice',
+      cta: '<a class="btn primary" href="#/session">Reprendre la séance</a>',
+    }), []];
   }
 
-  return `${topBar('Salut 👋', { sub: cap(fmtLong(today)), right: `<a class="icon-btn" href="#/settings" aria-label="Réglages">${gear}</a>` })}
-    ${needBackup ? `<div class="notice">💾 <span>Pense à faire une sauvegarde de tes données. <a href="#/settings">Exporter</a></span></div>` : ''}
-    ${todayCard}
-    <div class="card">
-      <div class="row between"><h3>Cette semaine</h3><span class="muted small num">${weekDone} / ${planned} séances</span></div>
-      <div class="week">${weekDates.map((d, i) => `<div class="${doneDates.has(d) ? 'done' : db.program[i].items.length ? 'planned' : ''} ${d === today ? 'is-today' : ''}">${DAYS_SHORT[i]}<i></i></div>`).join('')}</div>
-    </div>
-    <div class="stats">
-      <a class="stat" href="#/history"><b>${db.sessions.length}</b><span>séances au total</span></a>
-      <a class="stat" href="#/body"><b>${lastW ? fmt(lastW.weight) + '<small style="font-size:15px"> kg</small>' : '–'}</b><span>${lastW ? 'poids au ' + fmtDate(lastW.date) : 'ajoute ton poids'}</span></a>
-    </div>`;
+  const done = sortedSessions().find(s => s.date === dates[di]);
+  if (done) {
+    const st = sessionStats(done);
+    return [heroHTML({
+      eyebrow: 'C\'est fait pour aujourd\'hui', title: `Bravo ! ${done.title}`, exIds: ids(done.entries),
+      text: [plural(st.sets, 'série'), st.vol ? `${Math.round(st.vol).toLocaleString('fr-FR')} kg soulevés` : '', done.duration ? `${done.duration} min` : ''].filter(Boolean).join(' · '),
+      cta: `<a class="btn" href="#/log/${done.id}">Revoir ma séance</a>`,
+    }), []];
+  }
+
+  if (day.items.length) return [heroHTML({
+    eyebrow: 'Au programme aujourd\'hui', title: day.name || 'Séance', exIds: ids(day.items),
+    text: `${plural(day.items.length, 'exercice')} · environ ${estimateMin(day.items)} min`,
+    cta: `<button class="btn primary" data-act="start" data-day="${di}">Commencer la séance</button>`,
+  }), day.items];
+
+  // Jour de repos : on montre la prochaine séance prévue
+  const off = [1, 2, 3, 4, 5, 6].find(n => db.program[(di + n) % 7].items.length);
+  if (off) {
+    const ni = (di + off) % 7, next = db.program[ni];
+    return [heroHTML({
+      eyebrow: 'Repos aujourd\'hui', title: next.name || 'Séance', exIds: ids(next.items),
+      text: `Ta prochaine séance, ${off === 1 ? 'demain' : DAYS[ni].toLowerCase()} · environ ${estimateMin(next.items)} min`,
+      cta: `<div class="btn-row"><a class="btn" href="#/day/${ni}">Voir la séance</a><button class="btn ghost" data-act="start" data-day="">Séance libre</button></div>`,
+    }), next.items];
+  }
+  return [heroHTML({
+    eyebrow: 'Ton programme est vide', title: 'Prépare ta semaine', exIds: [db.exercises.find(e => e.name === 'Goblet squat')?.id],
+    text: 'Choisis tes jours et tes exercices, l\'app te guidera ensuite.',
+    cta: '<div class="btn-row"><a class="btn primary" href="#/train">Mon programme</a><button class="btn ghost" data-act="start" data-day="">Séance libre</button></div>',
+  }), []];
+}
+
+function sparkline(vals) {
+  if (vals.length < 2) return '';
+  const min = Math.min(...vals), span = Math.max(...vals) - min || 1;
+  const pts = vals.map((v, i) => [4 + i / (vals.length - 1) * 64, 24 - (v - min) / span * 18]);
+  const [lx, ly] = pts[pts.length - 1];
+  return `<svg class="spark" viewBox="0 0 74 30" aria-hidden="true"><polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join()).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${lx}" cy="${ly.toFixed(1)}" r="3.5" fill="var(--accent)"/></svg>`;
+}
+
+function homeFacts() {
+  const weights = db.body.entries.filter(e => e.weight != null).sort((a, b) => a.date.localeCompare(b.date));
+  const w = weights[weights.length - 1];
+  const last = sortedSessions().find(s => s.date !== todayISO());
+  const food = FOODS[Math.floor(Date.parse(todayISO()) / 864e5) % FOODS.length];
+  const rows = [];
+  if (last) {
+    const st = sessionStats(last);
+    rows.push(`<a class="fact" href="#/log/${last.id}"><span class="grow"><small>Dernière séance, ${fmtDate(last.date)}</small><b>${h(last.title)}</b></span>
+      <span class="fact-end">${st.vol ? `${Math.round(st.vol).toLocaleString('fr-FR')} kg` : `${st.sets} séries`}</span></a>`);
+  }
+  rows.push(w
+    ? `<a class="fact" href="#/body"><span class="grow"><small>Mon poids, ${fmtDate(w.date)}</small><b>${fmt(w.weight)} kg</b></span>${sparkline(weights.slice(-8).map(e => e.weight))}</a>`
+    : '<button class="fact" data-act="body-add"><span class="grow"><small>Mon poids</small><b>Noter ma première mesure</b></span><span class="fact-end">＋</span></button>');
+  rows.push(`<button class="fact" data-act="food" data-id="${food[0]}"><span class="grow"><small>L'aliment du jour</small><b>${h(food[3])}</b></span><span class="fact-emoji">${food[2]}</span></button>`);
+  return `<div class="facts">${rows.join('')}</div>`;
+}
+
+function renderHome() {
+  const dates = startOfWeekDates();
+  const [hero, items] = homeHero(dates);
+  const meta = Cloud.user?.user_metadata || {};
+  const first = (meta.given_name || meta.full_name || meta.name || '').trim().split(/\s+/)[0];
+  const lastExp = db.settings.lastExport;
+  const needBackup = !Cloud.user && db.sessions.length > 0 && (!lastExp || Date.now() - lastExp > 14 * 864e5);
+
+  return `${topBar(first ? `Salut ${first}` : 'Salut', { sub: cap(fmtLong(todayISO())), right: `<a class="icon-btn" href="#/settings" aria-label="Réglages">${gear}</a>` })}
+    ${needBackup ? '<div class="notice">💾 <span>Pense à faire une sauvegarde de tes données. <a href="#/settings">Exporter</a></span></div>' : ''}
+    ${homeWeek(dates)}
+    ${hero}
+    ${items.length ? `<div class="lineup">${items.map(it => {
+      const ex = exById(it.exId);
+      return `<button data-act="ex-info" data-id="${ex.id}">${thumbImg(ex, 84)}<b>${h(ex.name)}</b><small>${h(it.sets || 3)} × ${h(it.reps || '–')}</small></button>`;
+    }).join('')}</div>` : ''}
+    ${homeFacts()}`;
 }
 
 function trainSeg(on) {
