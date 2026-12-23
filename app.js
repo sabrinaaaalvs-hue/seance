@@ -113,11 +113,19 @@ window.ensureCatalog = ensureCatalog;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 const exById = id => db.exercises.find(e => e.id === id) || { id, name: 'Exercice supprimé', muscle: 'Autre' };
-const infoOf = ex => CATALOG_BY_NAME[ex.name] || null;
+// Exercice du catalogue correspondant : même nom, ou machine créée à la main que l'on reconnaît
+function modelName(ex) {
+  if (CATALOG_BY_NAME[ex.name]) return ex.name;
+  const n = ex.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/jambe|cuisse/.test(n) && /interieur/.test(n)) return 'Adduction machine';
+  if (/jambe|cuisse|fessier/.test(n) && /exterieur/.test(n)) return 'Abduction machine';
+  return ex.name;
+}
+const infoOf = ex => CATALOG_BY_NAME[modelName(ex)] || null;
 
 // Vignette : schéma de l'exercice > ma photo > appareil photo
 function thumbInner(ex) {
-  if (DIAGRAMS[ex.name]) return diagramSVG(ex.name, 0, { trail: false, fit: true });
+  if (DIAGRAMS[modelName(ex)]) return diagramSVG(modelName(ex), 0, { trail: false, fit: true });
   if (ex.photo) return `<img src="${ex.photo}" alt="">`;
   return '<span>📷</span>';
 }
@@ -133,9 +141,9 @@ function thumb(ex, size = 56) {
 // Fiche « à quoi ressemble la machine » : schéma animé, matériel, conseils, ma photo
 function machineHTML(ex) {
   const info = infoOf(ex);
-  const hasDg = !!DIAGRAMS[ex.name];
+  const model = modelName(ex), hasDg = !!DIAGRAMS[model];
   return `<div class="machine">
-    ${hasDg ? `<div class="diagram" data-dg="${h(ex.name)}">${diagramSVG(ex.name, 0)}</div>` : ''}
+    ${hasDg ? `<div class="diagram" data-dg="${h(model)}">${diagramSVG(model, 0)}</div>` : ''}
     ${ex.photo ? `<figure class="my-photo"><img src="${ex.photo}" alt="Ma photo : ${h(ex.name)}"><figcaption>Ma photo</figcaption></figure>` : ''}
     ${!hasDg && !ex.photo ? '<div class="chart-empty">Pas encore d\'image pour cet exercice.<br>Prends la machine en photo à la salle 👇</div>' : ''}
     ${info ? `<p class="machine-gear"><b>La machine :</b> ${h(info.gear)}</p>
@@ -482,7 +490,7 @@ function renderLog(id) {
     ${s.entries.map((entry, e) => {
       const ex = exById(entry.exId);
       return `<section class="ex-card">
-        <header><h3>${h(ex.name)}</h3></header>
+        <header style="align-items:center">${thumb(ex, 64)}<h3>${h(ex.name)}</h3></header>
         ${setsHead(ex)}
         ${setRowsHTML(entry, e, true)}
         ${isCardio(ex) ? '' : `<div class="ex-actions"><button data-act="logset-add" data-e="${e}">＋ Série</button></div>`}
