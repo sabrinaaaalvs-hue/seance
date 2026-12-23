@@ -1,7 +1,7 @@
 // Cache hors-ligne : l'app fonctionne même sans réseau à la salle.
 // Incrémente CACHE à chaque mise à jour des fichiers.
-const CACHE = 'seance-v10';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './themes.js', './sync.js', './config.js', './exercises.js', './foods.js', './diagrams.js', './manifest.webmanifest',
+const CACHE = 'seance-v11';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './themes.js', './sync.js', './config.js', './exercises.js', './foods.js', './calories.js', './install.js', './diagrams.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js'];
 

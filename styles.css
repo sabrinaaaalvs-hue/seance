@@ -386,3 +386,38 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--safe
 .theme-opt.on { color: var(--text); }
 .theme-opt.on i { outline-color: var(--accent); }
 .theme-opt:focus-visible i { outline-color: var(--text); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+.link-btn { display: block; min-height: 40px; padding: 8px 0; border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 14px; }
+
+/* ---------- Accueil : réglages dans la carte du jour ---------- */
+.card.hero { position: relative; margin-top: 10px; }
+.hero-gear { position: absolute; top: 10px; right: 10px; background: var(--accent-soft); }
+.hero .eyebrow, .hero h2 { padding-right: 44px; }
+
+/* ---------- Installation ---------- */
+.install-bar { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 10px; border-radius: var(--radius); background: var(--surface); }
+.install-bar img { border-radius: 10px; }
+.install-bar button.grow { border: 0; background: none; text-align: left; padding: 4px 0; }
+.install-bar small { display: block; color: var(--muted); font-size: 13px; }
+.install-bar .icon-btn { background: none; font-size: 15px; color: var(--muted); }
+
+/* ---------- Compteur ---------- */
+.seg a { white-space: nowrap; }
+.day-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.day-nav .icon-btn { font-size: 26px; padding-bottom: 4px; }
+.day-nav .icon-btn:disabled { opacity: .3; }
+.cal-total { font-size: 17px; margin-bottom: 10px; }
+.cal-total b { font-size: 40px; line-height: 1.1; letter-spacing: -.03em; }
+.gauge { margin-top: 14px; font-size: 15px; }
+.gauge-bar { height: 8px; margin-top: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.gauge-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent-grad); }
+.card .link-btn { margin: 8px 0 -8px; }
+.meal { padding: 10px 10px 10px 16px; }
+.meal .icon-btn { background: var(--accent-soft); color: var(--accent); }
+.meal-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 6px 8px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.meal > .meal-row:first-of-type { margin-top: 8px; }
+.meal-row small { display: block; font-size: 13px; color: var(--muted); }
+.cal-emoji { font-size: 24px; width: 30px; text-align: center; }
+.cal-live { margin: -2px 2px 16px; font-size: 16px; }
+.cal-live b { color: var(--accent); font-size: 20px; }

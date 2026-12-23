@@ -33,16 +33,19 @@ const Cloud = (() => {
   // Découpe les données locales en « agrégats » indépendants, chacun avec sa signature
   function snapshot(db) {
     const out = {};
-    out.profile = JSON.stringify([db.body.height, db.settings.rest, db.settings.lastExport]);
+    // Objectifs ajoutés seulement s'ils existent : un appareil sans objectif n'écrase pas ceux du compte
+    const goals = db.food.goal || db.food.protein ? [db.food.goal, db.food.protein] : [];
+    out.profile = JSON.stringify([db.body.height, db.settings.rest, db.settings.lastExport, ...goals]);
     for (const e of db.exercises) out['ex:' + e.id] = JSON.stringify([e.name, e.muscle, e.photoPath || null, e.photo ? e.photo.length : 0]);
     db.program.forEach((d, i) => { out['day:' + i] = JSON.stringify(d); });
     for (const s of db.sessions) out['ses:' + s.id] = JSON.stringify(s);
     for (const b of db.body.entries) out['body:' + b.id] = JSON.stringify(b);
     for (const r of db.recipes) out['rec:' + r.id] = JSON.stringify(r);
+    for (const f of db.food.entries) out['food:' + f.id] = JSON.stringify(f);
     return out;
   }
 
-  const ORDER = ['profile', 'ex', 'day', 'ses', 'body', 'rec'];
+  const ORDER = ['profile', 'ex', 'day', 'ses', 'body', 'rec', 'food'];
   const kind = key => key.split(':')[0];
 
   async function uploadPhoto(ex) {
@@ -60,6 +63,7 @@ const Cloud = (() => {
     if (k === 'profile') {
       ({ error } = await sb.from('profiles').upsert({
         id: uid, height_cm: n(db.body.height), rest_seconds: db.settings.rest,
+        kcal_goal: n(db.food.goal), protein_goal: n(db.food.protein),
         last_export: db.settings.lastExport ? new Date(db.settings.lastExport).toISOString() : null,
       }));
     } else if (k === 'ex') {
@@ -98,12 +102,18 @@ const Cloud = (() => {
         ingredients: r.ingredients, steps: r.steps, notes: r.notes || null, is_favorite: !!r.fav,
       }));
     }
+    if (k === 'food') {
+      const f = db.food.entries.find(x => x.id === id);
+      ({ error } = await sb.from('food_entries').upsert({
+        id, user_id: uid, eaten_on: f.date, meal: f.meal, name: f.name, grams: n(f.grams), kcal: n(f.kcal), protein_g: n(f.protein),
+      }));
+    }
     if (error) throw error;
   }
 
   async function deleteOne(key) {
     const [k, id] = key.split(':');
-    const table = { ex: 'exercises', ses: 'workout_sessions', body: 'body_measurements', rec: 'recipes' }[k];
+    const table = { ex: 'exercises', ses: 'workout_sessions', body: 'body_measurements', rec: 'recipes', food: 'food_entries' }[k];
     if (!table) return;
     const { error } = await sb.from(table).delete().eq('id', id);
     if (error) throw error;
@@ -149,14 +159,25 @@ const Cloud = (() => {
 
   /* ---------- Base → local ---------- */
   async function fetchAll() {
-    const q = t => sb.from(t).select('*');
-    const [p, ex, days, items, ses, sets, body, rec] = await Promise.all([
-      sb.from('profiles').select('*').eq('id', user.id).maybeSingle(), q('exercises'), q('program_days'),
-      q('program_items').order('position'), q('workout_sessions'), q('workout_sets').order('exercise_order').order('set_order'),
-      q('body_measurements'), q('recipes'),
+    // Lecture par pages : Supabase renvoie au plus 1000 lignes à la fois
+    const q = async (t, ...order) => {
+      const data = [], size = 1000;
+      for (;;) {
+        let r = sb.from(t).select('*');
+        for (const c of order) r = r.order(c);
+        r = await r.range(data.length, data.length + size - 1);
+        if (r.error) return r;
+        data.push(...r.data);
+        if (r.data.length < size) return { data };
+      }
+    };
+    const [p, ex, days, items, ses, sets, body, rec, food] = await Promise.all([
+      sb.from('profiles').select('*').eq('id', user.id).maybeSingle(), q('exercises', 'id'), q('program_days', 'weekday'),
+      q('program_items', 'weekday', 'position'), q('workout_sessions', 'id'), q('workout_sets', 'session_id', 'exercise_order', 'set_order'),
+      q('body_measurements', 'id'), q('recipes', 'id'), q('food_entries', 'created_at', 'id'),
     ]);
-    for (const r of [p, ex, days, items, ses, sets, body, rec]) if (r.error) throw r.error;
-    return { profile: p.data, exercises: ex.data, days: days.data, items: items.data, sessions: ses.data, sets: sets.data, body: body.data, recipes: rec.data };
+    for (const r of [p, ex, days, items, ses, sets, body, rec, food]) if (r.error) throw r.error;
+    return { profile: p.data, exercises: ex.data, days: days.data, items: items.data, sessions: ses.data, sets: sets.data, body: body.data, recipes: rec.data, food: food.data };
   }
 
   function toLocal(R, prev) {
@@ -182,6 +203,10 @@ const Cloud = (() => {
       program, sessions,
       recipes: R.recipes.map(r => ({ id: r.id, title: r.title, tags: r.tags || [], time: r.time_min ?? '', kcal: r.kcal ?? '', protein: r.protein_g ?? '',
         ingredients: r.ingredients || [], steps: r.steps || [], notes: r.notes || '', fav: r.is_favorite, created: +new Date(r.created_at) })),
+      food: {
+        goal: R.profile?.kcal_goal ?? null, protein: R.profile?.protein_goal ?? null,
+        entries: R.food.map(f => ({ id: f.id, date: f.eaten_on, meal: f.meal, name: f.name, grams: f.grams == null ? null : +f.grams, kcal: +f.kcal, protein: f.protein_g == null ? null : +f.protein_g })),
+      },
       body: {
         height: R.profile?.height_cm == null ? null : +R.profile.height_cm,
         entries: R.body.map(b => ({ id: b.id, date: b.measured_on, weight: b.weight_kg == null ? null : +b.weight_kg, waist: b.waist_cm == null ? null : +b.waist_cm,
@@ -210,7 +235,7 @@ const Cloud = (() => {
       if (local.owner === user.id && pending()) { await flush(); setStatus('syncing'); }
       const R = await fetchAll();
       const remoteEmpty = !R.exercises.length;
-      const localHasData = local.sessions.length || local.body.entries.length || local.recipes.length;
+      const localHasData = local.sessions.length || local.body.entries.length || local.recipes.length || local.food.entries.length;
 
       if (remoteEmpty) {
         // Nouveau compte : on y envoie les données du téléphone (catalogue + éventuel historique)

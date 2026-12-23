@@ -17,13 +17,15 @@ Carnet de sport perso, en web app installable (PWA) : programme de la semaine, s
 | `exercises.js` | Catalogue d'exercices + conseils |
 | `diagrams.js` | Schémas SVG animés (cinématique inverse) |
 | `foods.js` | Guide alimentaire |
+| `calories.js` | Journal alimentaire (calories, protéines) |
+| `install.js` | Aide à l'installation sur l'écran d'accueil |
 | `config.js` | URL + clé publique Supabase |
 | `sw.js` | Service worker (cache hors-ligne) |
 | `supabase/schema.sql` | Tables, index, RLS, stockage photos |
 
 ## Base de données
 
-Tables : `profiles`, `exercises`, `program_days`, `program_items`, `workout_sessions`, `workout_sets`, `body_measurements`, `recipes` + bucket privé `exercise-photos`. Chaque ligne appartient à un compte (`user_id`) et la RLS empêche tout accès aux données des autres.
+Tables : `profiles`, `exercises`, `program_days`, `program_items`, `workout_sessions`, `workout_sets`, `body_measurements`, `recipes`, `food_entries` + bucket privé `exercise-photos`. Chaque ligne appartient à un compte (`user_id`) et la RLS empêche tout accès aux données des autres.
 
 ## Développement local
 

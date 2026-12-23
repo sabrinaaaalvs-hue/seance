@@ -59,6 +59,7 @@ function seed() {
     recipes,
     body: { height: null, entries: [] },
     settings: { rest: 90, lastExport: null },
+    food: { goal: null, protein: null, entries: [] },
     active: null,
   };
 }
@@ -90,6 +91,7 @@ function migrate(d) {
   if (d.active) for (const e of d.active.entries) e.exId = fix(e.exId);
   for (const b of d.body.entries) if (!isUUID(b.id)) b.id = uid();
   for (const r of d.recipes) if (!isUUID(r.id)) r.id = uid();
+  d.food ||= { goal: null, protein: null, entries: [] };
   return ensureCatalog(d);
 }
 
@@ -263,6 +265,7 @@ function renderHome() {
   let todayCard;
   if (db.active) {
     todayCard = `<div class="card hero">
+      <a class="icon-btn hero-gear" href="#/settings" aria-label="Réglages">${gear}</a>
       <p class="eyebrow accent">Séance en cours</p>
       <h2>${h(db.active.title)}</h2>
       <p class="muted small" style="margin:0 0 14px">Commencée à ${new Date(db.active.startedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
@@ -270,6 +273,7 @@ function renderHome() {
     </div>`;
   } else if (day.items.length) {
     todayCard = `<div class="card hero">
+      <a class="icon-btn hero-gear" href="#/settings" aria-label="Réglages">${gear}</a>
       <p class="eyebrow accent">Aujourd'hui · ${DAYS[di]}</p>
       <h2>${h(day.name || 'Séance')}</h2>
       <div class="chips" style="margin:8px 0 16px">${day.items.map(i => `<span class="chip">${h(exById(i.exId).name)}</span>`).join('')}</div>
@@ -277,6 +281,7 @@ function renderHome() {
     </div>`;
   } else {
     todayCard = `<div class="card hero">
+      <a class="icon-btn hero-gear" href="#/settings" aria-label="Réglages">${gear}</a>
       <p class="eyebrow accent">Aujourd'hui · ${DAYS[di]}</p>
       <h2>Jour de repos 😌</h2>
       <p class="muted small" style="margin:0 0 14px">Rien de prévu au programme. Tu peux quand même lancer une séance libre.</p>
@@ -284,7 +289,8 @@ function renderHome() {
     </div>`;
   }
 
-  return `${topBar('Salut 👋', { sub: cap(fmtLong(today)), right: `<a class="icon-btn" href="#/settings" aria-label="Réglages">${gear}</a>` })}
+  return `<h1 class="sr-only">Accueil</h1>
+    ${Install.banner()}
     ${needBackup ? `<div class="notice">💾 <span>Pense à faire une sauvegarde de tes données. <a href="#/settings">Exporter</a></span></div>` : ''}
     ${todayCard}
     <div class="card">
@@ -495,9 +501,10 @@ const foodById = id => FOODS.find(f => f[0] === id);
 
 function foodSeg(on) {
   return `<div class="seg">
+    <a href="#/calories" class="${on === 'calories' ? 'on' : ''}">Compteur</a>
     <a href="#/food" class="${on === 'food' ? 'on' : ''}">Aliments</a>
     <a href="#/tips" class="${on === 'tips' ? 'on' : ''}">Conseils</a>
-    <a href="#/recipes" class="${on === 'recipes' ? 'on' : ''}">Mes recettes</a>
+    <a href="#/recipes" class="${on === 'recipes' ? 'on' : ''}">Recettes</a>
   </div>`;
 }
 
@@ -744,6 +751,7 @@ function renderAuth() {
     </div>
     <button class="btn google" data-act="login">${google}<span>Continuer avec Google</span></button>
     <button class="btn ghost sm" data-act="local-only" style="margin:14px auto 0">Utiliser sans compte (sur ce téléphone uniquement)</button>
+    ${Install.available() ? '<button class="link-btn" data-act="install" style="margin:18px auto 0">Installer d\'abord l\'appli sur mon écran d\'accueil</button>' : ''}
   </div>`;
 }
 
@@ -783,6 +791,7 @@ function renderSettings() {
   const le = db.settings.lastExport;
   return `${topBar('Réglages', { backTo: '#/home' })}
     ${accountCard()}
+    ${Install.card()}
     ${themeCard()}
     <div class="card">
       <h3>Temps de repos par défaut</h3>
@@ -1019,10 +1028,10 @@ const routes = {
   home: renderHome,
   train: renderProgram, day: renderDayEdit, session: renderSession,
   history: renderHistory, log: renderLog, progress: renderProgressList, exercise: renderExercise,
-  food: renderFood, tips: renderTips, recipes: renderRecipes, recipe: renderRecipe, 'recipe-edit': renderRecipeEdit,
+  calories: Calories.render, food: renderFood, tips: renderTips, recipes: renderRecipes, recipe: renderRecipe, 'recipe-edit': renderRecipeEdit,
   body: renderBody, settings: renderSettings,
 };
-const tabOf = { home: 'home', settings: 'home', food: 'food', tips: 'food', recipes: 'food', recipe: 'food', 'recipe-edit': 'food', body: 'body' };
+const tabOf = { home: 'home', settings: 'home', calories: 'food', food: 'food', tips: 'food', recipes: 'food', recipe: 'food', 'recipe-edit': 'food', body: 'body' };
 
 function parseHash() {
   const [name, ...params] = location.hash.replace(/^#\/?/, '').split('/');
@@ -1053,6 +1062,8 @@ setInterval(updateElapsed, 15000);
 
 /* ---------- Événements ---------- */
 const actions = {
+  ...Calories.actions,
+  ...Install.actions,
   start: el => startSession(el.dataset.day),
   'pick-ex': el => openPicker(el.dataset.ctx),
   pick: el => choose(el.dataset.id),
