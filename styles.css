@@ -442,3 +442,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--safe
 .needs-aims b { font-size: 18px; }
 .needs-aims .on { border-color: var(--accent); background: var(--accent-soft); }
 .needs-aims .on b { color: var(--accent); }
+
+/* ---------- Cardio : durée au lieu de séries ---------- */
+.sets-head.cardio, .set-row.cardio { grid-template-columns: 1fr 1fr 48px; }
+.sets-head.solo, .set-row.solo { grid-template-columns: 1fr 48px; }

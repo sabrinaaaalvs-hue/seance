@@ -95,7 +95,7 @@ const CATALOG = [
 
   // Abdos
   ['Gainage', 'Abdos', 'Au sol, sur un tapis.',
-    ['Sur les avant-bras, corps bien aligné de la tête aux pieds.', 'Note le temps tenu en secondes dans la colonne « reps ».']],
+    ['Sur les avant-bras, corps bien aligné de la tête aux pieds.', 'Note le temps tenu en secondes dans la colonne « sec ».']],
   ['Crunch', 'Abdos', 'Au sol, sur un tapis.',
     ['Enroule le haut du dos en rapprochant les côtes du bassin.', 'Ne tire pas sur la nuque avec les mains.']],
   ['Crunch machine', 'Abdos', 'Machine assise avec des poignées ou coussins au niveau des épaules.',
@@ -105,7 +105,7 @@ const CATALOG = [
 
   // Cardio
   ['Tapis de course', 'Cardio', 'Tapis roulant.',
-    ['Note la durée (min) et la distance (km).', 'Une pente de 5 à 10 % en marchant, c\'est aussi un excellent cardio.']],
+    ['Note la durée en minutes, et la distance si tu veux.', 'Une pente de 5 à 10 % en marchant, c\'est aussi un excellent cardio.']],
   ['Vélo', 'Cardio', 'Vélo d\'appartement.',
     ['Règle la selle : jambe presque tendue quand la pédale est en bas.']],
   ['Vélo elliptique', 'Cardio', 'Elliptique : machine avec deux grandes pédales et deux poignées mobiles.',
