@@ -502,6 +502,7 @@ const foodById = id => FOODS.find(f => f[0] === id);
 function foodSeg(on) {
   return `<div class="seg">
     <a href="#/calories" class="${on === 'calories' ? 'on' : ''}">Compteur</a>
+    <a href="#/needs" class="${on === 'needs' ? 'on' : ''}">Besoins</a>
     <a href="#/food" class="${on === 'food' ? 'on' : ''}">Aliments</a>
     <a href="#/tips" class="${on === 'tips' ? 'on' : ''}">Conseils</a>
     <a href="#/recipes" class="${on === 'recipes' ? 'on' : ''}">Recettes</a>
@@ -1028,10 +1029,10 @@ const routes = {
   home: renderHome,
   train: renderProgram, day: renderDayEdit, session: renderSession,
   history: renderHistory, log: renderLog, progress: renderProgressList, exercise: renderExercise,
-  calories: Calories.render, food: renderFood, tips: renderTips, recipes: renderRecipes, recipe: renderRecipe, 'recipe-edit': renderRecipeEdit,
+  calories: Calories.render, needs: Needs.render, food: renderFood, tips: renderTips, recipes: renderRecipes, recipe: renderRecipe, 'recipe-edit': renderRecipeEdit,
   body: renderBody, settings: renderSettings,
 };
-const tabOf = { home: 'home', settings: 'home', calories: 'food', food: 'food', tips: 'food', recipes: 'food', recipe: 'food', 'recipe-edit': 'food', body: 'body' };
+const tabOf = { home: 'home', settings: 'home', calories: 'food', needs: 'food', food: 'food', tips: 'food', recipes: 'food', recipe: 'food', 'recipe-edit': 'food', body: 'body' };
 
 function parseHash() {
   const [name, ...params] = location.hash.replace(/^#\/?/, '').split('/');
@@ -1063,6 +1064,7 @@ setInterval(updateElapsed, 15000);
 /* ---------- Événements ---------- */
 const actions = {
   ...Calories.actions,
+  ...Needs.actions,
   ...Install.actions,
   start: el => startSession(el.dataset.day),
   'pick-ex': el => openPicker(el.dataset.ctx),

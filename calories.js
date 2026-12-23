@@ -59,7 +59,8 @@ const Calories = (() => {
         <div class="cal-total num"><b>${r0(sum(list, 'kcal'))}</b> kcal${goal ? ` <span class="muted">sur ${r0(goal)}</span>` : ''}</div>
         ${goal ? `<div class="gauge-bar"><i style="width:${Math.min(100, sum(list, 'kcal') / goal * 100)}%"></i></div>` : ''}
         ${gauge('Protéines', sum(list, 'protein'), protein, 'g')}
-        <button class="link-btn" data-act="cal-goal">${goal || protein ? 'Modifier mes objectifs' : 'Fixer un objectif (facultatif)'}</button>
+        ${goal || protein ? '' : '<a class="btn" href="#/needs" style="margin-top:16px">Calculer mes besoins</a>'}
+        <button class="link-btn" data-act="cal-goal">${goal || protein ? 'Modifier mes objectifs' : 'Fixer un objectif moi-même'}</button>
       </div>
       ${MEALS.map(([id, name]) => {
         const es = list.filter(e => e.meal === id);
@@ -150,7 +151,7 @@ const Calories = (() => {
 
   function openGoal() {
     openSheet(`<h2>Mes objectifs du jour</h2>
-      <p class="muted small" style="margin:-6px 0 14px">Facultatif : laisse vide pour compter sans objectif. Les besoins dépendent de ta taille, de ton poids et de ton activité. Un·e diététicien·ne peut t'aider à trouver le bon chiffre.</p>
+      <p class="muted small" style="margin:-6px 0 14px">Facultatif : laisse vide pour compter sans objectif. Pour avoir une estimation, va dans l'onglet « Besoins ».</p>
       <form id="cal-goal-form"><div class="grid-2">${field('goal', 'Calories (kcal)', db.food.goal ?? '', 'inputmode="numeric"')}${field('protein', 'Protéines (g)', db.food.protein ?? '', 'inputmode="numeric"')}</div>
       <button class="btn primary" type="submit">Enregistrer</button></form>`);
   }

@@ -204,6 +204,7 @@ const Cloud = (() => {
       recipes: R.recipes.map(r => ({ id: r.id, title: r.title, tags: r.tags || [], time: r.time_min ?? '', kcal: r.kcal ?? '', protein: r.protein_g ?? '',
         ingredients: r.ingredients || [], steps: r.steps || [], notes: r.notes || '', fav: r.is_favorite, created: +new Date(r.created_at) })),
       food: {
+        calc: prev.owner === user.id ? prev.food?.calc : undefined, // réponses gardées sur l'appareil
         goal: R.profile?.kcal_goal ?? null, protein: R.profile?.protein_goal ?? null,
         entries: R.food.map(f => ({ id: f.id, date: f.eaten_on, meal: f.meal, name: f.name, grams: f.grams == null ? null : +f.grams, kcal: +f.kcal, protein: f.protein_g == null ? null : +f.protein_g })),
       },

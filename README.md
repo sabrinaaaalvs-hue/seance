@@ -18,6 +18,7 @@ Carnet de sport perso, en web app installable (PWA) : programme de la semaine, s
 | `diagrams.js` | Schémas SVG animés (cinématique inverse) |
 | `foods.js` | Guide alimentaire |
 | `calories.js` | Journal alimentaire (calories, protéines) |
+| `needs.js` | Calcul des besoins quotidiens |
 | `install.js` | Aide à l'installation sur l'écran d'accueil |
 | `config.js` | URL + clé publique Supabase |
 | `sw.js` | Service worker (cache hors-ligne) |

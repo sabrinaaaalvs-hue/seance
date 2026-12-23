@@ -134,7 +134,7 @@ button.chip.on { border-color: var(--accent); background: var(--accent); }
 
 /* ---------- Segmented ---------- */
 .seg { display: flex; background: var(--surface); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
-.seg a { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.seg a { flex: 1; text-align: center; padding: 8px 2px; border-radius: 9px; font-size: clamp(11.5px, 3.45vw, 14px); font-weight: 600; color: var(--muted); }
 .seg a.on { background: var(--surface-2); color: var(--text); }
 
 /* ---------- Forms ---------- */
@@ -421,3 +421,24 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--safe
 .cal-emoji { font-size: 24px; width: 30px; text-align: center; }
 .cal-live { margin: -2px 2px 16px; font-size: 16px; }
 .cal-live b { color: var(--accent); font-size: 20px; }
+
+/* ---------- Besoins ---------- */
+.needs-form h3 { margin: 20px 0 10px; }
+.needs-form h3:first-child { margin-top: 0; }
+.needs-form .chip { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.needs-form .grid-3 { margin-top: 18px; }
+.needs-form .field { margin: 0; }
+.needs-acts { display: grid; gap: 8px; }
+.needs-acts button { padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: none; text-align: left; }
+.needs-acts b { display: block; font-weight: 600; }
+.needs-acts small { font-size: 13px; color: var(--muted); }
+.needs-acts .on { border-color: var(--accent); background: var(--accent-soft); }
+.needs-result .big-meta { margin: 14px 0; }
+.needs-result .big-meta div { background: var(--surface-2); }
+.needs-note { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
+.needs-used { margin: 0; color: var(--good); font-weight: 600; }
+.needs-aims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 18px; }
+.needs-aims button { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-height: 72px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: none; text-align: left; font-size: 13px; line-height: 1.25; }
+.needs-aims b { font-size: 18px; }
+.needs-aims .on { border-color: var(--accent); background: var(--accent-soft); }
+.needs-aims .on b { color: var(--accent); }
