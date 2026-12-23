@@ -271,6 +271,15 @@ function renderHome() {
       <p class="muted small" style="margin:0 0 14px">Commencée à ${new Date(db.active.startedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
       <a class="btn primary" href="#/session">Reprendre la séance</a>
     </div>`;
+  } else if (sessionToday()) {
+    const s = sessionToday();
+    todayCard = `<div class="card hero">
+      <a class="icon-btn hero-gear" href="#/settings" aria-label="Réglages">${gear}</a>
+      <p class="eyebrow accent">Séance faite ✓</p>
+      <h2>${h(s.title)}</h2>
+      <div class="chips" style="margin:8px 0 16px">${s.entries.map(e => `<span class="chip">${h(exById(e.exId).name)}</span>`).join('')}</div>
+      <a class="btn" href="#/log/${s.id}">Revoir ma séance</a>
+    </div>`;
   } else if (day.items.length) {
     todayCard = `<div class="card hero">
       <a class="icon-btn hero-gear" href="#/settings" aria-label="Réglages">${gear}</a>
@@ -317,10 +326,12 @@ function renderProgram() {
     ${trainSeg('program')}
     ${db.program.map((d, i) => {
       const live = db.active && dayOfSession(db.active) === i;
+      const done = !live && i === di ? sessionToday() : null;
       if (live) d = { name: db.active.title, items: db.active.entries };
-      return `<a class="card link ${i === di ? 'today' : ''}" href="${live ? '#/session' : '#/day/' + i}">
+      if (done) d = { name: done.title, items: done.entries };
+      return `<a class="card link ${i === di ? 'today' : ''}" href="${live ? '#/session' : done ? '#/log/' + done.id : '#/day/' + i}">
       <div class="row between">
-        <p class="eyebrow ${i === di ? 'accent' : ''}" style="margin:0">${DAYS[i]}${live ? ' · séance en cours' : i === di ? ' · aujourd\'hui' : ''}</p>
+        <p class="eyebrow ${i === di ? 'accent' : ''}" style="margin:0">${DAYS[i]}${live ? ' · séance en cours' : done ? ' · fait ✓' : i === di ? ' · aujourd\'hui' : ''}</p>
         <span class="muted small">${d.items.length ? d.items.length + ' exo' + (d.items.length > 1 ? 's' : '') : ''}</span>
       </div>
       <h3 style="margin-top:4px">${d.items.length ? h(d.name || 'Séance') : '<span class="muted" style="font-weight:500">Repos</span>'}</h3>
@@ -454,6 +465,7 @@ function renderLog(id) {
       </section>`;
     }).join('')}
     <p class="muted small" style="text-align:center">Les modifications sont enregistrées automatiquement.</p>
+    ${dayOfSession(s) >= 0 ? `<a class="btn" href="#/day/${dayOfSession(s)}" style="margin-bottom:10px">Modifier mon programme du ${DAYS[dayOfSession(s)].toLowerCase()}</a>` : ''}
     <button class="btn danger" data-act="log-del" data-id="${s.id}">Supprimer cette séance</button>`;
 }
 
@@ -886,12 +898,14 @@ const sameExercises = (items, entries) => {
   return a.size === b.size && [...a].every(id => b.has(id));
 };
 
-// Reprend les exercices d'une séance dans le programme, en gardant les objectifs déjà réglés
+const sessionToday = () => sortedSessions().find(x => x.date === todayISO());
+
+// Reprend les exercices, séries et répétitions d'une séance dans le programme
 function programFromEntries(di, entries) {
-  const old = db.program[di].items, seen = new Set();
+  const seen = new Set();
   db.program[di].items = entries.filter(e => !seen.has(e.exId) && seen.add(e.exId)).map(e => {
     const reps = e.sets.map(x => num(x.r)).filter(n => n != null);
-    return old.find(i => i.exId === e.exId) || {
+    return {
       exId: e.exId, sets: Math.min(20, e.sets.length) || 3,
       reps: e.target || (exById(e.exId).muscle !== 'Cardio' && reps.length ? fmt(Math.max(...reps)) : ''),
     };
