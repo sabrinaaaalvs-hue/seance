@@ -315,14 +315,18 @@ function renderProgram() {
   const di = dayIdx();
   return `${topBar('Entraînement')}
     ${trainSeg('program')}
-    ${db.program.map((d, i) => `<a class="card link ${i === di ? 'today' : ''}" href="#/day/${i}">
+    ${db.program.map((d, i) => {
+      const live = db.active && dayOfSession(db.active) === i;
+      if (live) d = { name: db.active.title, items: db.active.entries };
+      return `<a class="card link ${i === di ? 'today' : ''}" href="${live ? '#/session' : '#/day/' + i}">
       <div class="row between">
-        <p class="eyebrow ${i === di ? 'accent' : ''}" style="margin:0">${DAYS[i]}${i === di ? ' · aujourd\'hui' : ''}</p>
+        <p class="eyebrow ${i === di ? 'accent' : ''}" style="margin:0">${DAYS[i]}${live ? ' · séance en cours' : i === di ? ' · aujourd\'hui' : ''}</p>
         <span class="muted small">${d.items.length ? d.items.length + ' exo' + (d.items.length > 1 ? 's' : '') : ''}</span>
       </div>
       <h3 style="margin-top:4px">${d.items.length ? h(d.name || 'Séance') : '<span class="muted" style="font-weight:500">Repos</span>'}</h3>
       ${d.items.length ? `<p class="muted small" style="margin:4px 0 0">${d.items.map(it => h(exById(it.exId).name)).join(' · ')}</p>` : ''}
-    </a>`).join('')}
+    </a>`;
+    }).join('')}
     <button class="btn ghost" data-act="start" data-day="" style="margin-top:4px">＋ Séance libre</button>`;
 }
 
@@ -330,7 +334,14 @@ function renderDayEdit(i) {
   i = +i;
   const d = db.program[i];
   if (!d) return renderProgram();
+  const last = sortedSessions().find(x => dayOfSession(x) === i);
+  const differs = last && !sameExercises(d.items, last.entries);
   return `${topBar(DAYS[i], { backTo: '#/train', sub: 'Modifier le programme' })}
+    ${differs ? `<div class="card">
+      <h3>Ta dernière séance était différente</h3>
+      <p class="muted small" style="margin:4px 0 12px">Le ${fmtDate(last.date, { day: 'numeric', month: 'long' })} : ${last.entries.map(e => h(exById(e.exId).name)).join(', ')}.</p>
+      <button class="btn" data-act="day-from-last" data-day="${i}" data-id="${last.id}">Mettre ces exercices au programme</button>
+    </div>` : ''}
     <label class="field"><span>Nom de la séance</span>
       <input class="input" data-bind="dayname" data-day="${i}" value="${h(d.name)}" placeholder="Ex. Haut du corps, Jambes…"></label>
     <div class="card">
@@ -820,8 +831,9 @@ function renderSettings() {
 let pickCtx = null;
 
 function pickerListHTML(q = '') {
-  q = q.trim().toLowerCase();
-  const list = db.exercises.filter(e => !q || e.name.toLowerCase().includes(q));
+  const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  q = plain(q.trim());
+  const list = db.exercises.filter(e => !q || plain(e.name + ' ' + (infoOf(e)?.gear || '')).includes(q));
   if (!list.length) return '<p class="muted small" style="margin:10px 2px">Aucun résultat : crée-le ci-dessous 👇</p>';
   return MUSCLES.map(m => {
     const g = list.filter(e => e.muscle === m).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -861,6 +873,31 @@ function newEntry(exId, n, reps) {
   return { exId, target: reps || '', sets: Array.from({ length: Math.min(count, 20) }, () => ({ w: '', r: '', done: false })) };
 }
 
+// Jour du programme auquel correspond une séance (-1 si séance libre)
+function dayOfSession(x) {
+  if (x.day != null) return x.day;
+  const same = i => db.program[i].items.length > 0 && (db.program[i].name || DAYS[i]) === x.title;
+  const wd = dayIdx(new Date(x.date + 'T12:00'));
+  return same(wd) ? wd : DAYS.findIndex((_, i) => same(i));
+}
+
+const sameExercises = (items, entries) => {
+  const a = new Set(items.map(i => i.exId)), b = new Set(entries.map(e => e.exId));
+  return a.size === b.size && [...a].every(id => b.has(id));
+};
+
+// Reprend les exercices d'une séance dans le programme, en gardant les objectifs déjà réglés
+function programFromEntries(di, entries) {
+  const old = db.program[di].items, seen = new Set();
+  db.program[di].items = entries.filter(e => !seen.has(e.exId) && seen.add(e.exId)).map(e => {
+    const reps = e.sets.map(x => num(x.r)).filter(n => n != null);
+    return old.find(i => i.exId === e.exId) || {
+      exId: e.exId, sets: Math.min(20, e.sets.length) || 3,
+      reps: e.target || (exById(e.exId).muscle !== 'Cardio' && reps.length ? fmt(Math.max(...reps)) : ''),
+    };
+  });
+}
+
 function startSession(di) {
   if (db.active && !confirm('Une séance est déjà en cours. La remplacer par une nouvelle ?')) { location.hash = '#/session'; return; }
   const day = di === '' ? null : db.program[+di];
@@ -868,6 +905,7 @@ function startSession(di) {
     id: uid(),
     date: todayISO(),
     startedAt: Date.now(),
+    day: day ? +di : -1,
     title: day ? (day.name || DAYS[+di]) : 'Séance libre',
     entries: day ? day.items.map(it => newEntry(it.exId, it.sets, it.reps)) : [],
   };
@@ -907,6 +945,9 @@ function finishSession() {
     if (prev > 0 && max > prev && exById(e.exId).muscle !== 'Cardio') prs.push(`${exById(e.exId).name} ${fmt(max)} kg`);
   }
   const session = { id: a.id, date: a.date, startedAt: a.startedAt, title: a.title, duration: Math.max(1, Math.round((Date.now() - a.startedAt) / 60000)), entries };
+  const di = dayOfSession(a);
+  if (di >= 0 && !sameExercises(db.program[di].items, a.entries)
+    && confirm(`Tu as changé des exercices pendant cette séance.\n\nLes garder dans ton programme du ${DAYS[di].toLowerCase()} pour les prochaines fois ?`)) programFromEntries(di, a.entries);
   db.sessions.push(session);
   db.active = null;
   save();
@@ -1077,6 +1118,11 @@ const actions = {
     if (!existing) db.exercises.push(ex);
     choose(ex.id);
   },
+  'day-from-last': el => {
+    const di = +el.dataset.day, ses = db.sessions.find(x => x.id === el.dataset.id);
+    if (!confirm(`Remplacer les exercices du ${DAYS[di].toLowerCase()} par ceux de cette séance ?`)) return;
+    programFromEntries(di, ses.entries); save(); render(); toast('Programme mis à jour');
+  },
   'item-up': el => {
     const items = db.program[+el.dataset.day].items, i = +el.dataset.i;
     if (i > 0) { [items[i - 1], items[i]] = [items[i], items[i - 1]]; save(); render(); }
@@ -1245,7 +1291,13 @@ $('#import-file').addEventListener('change', ev => {
 });
 
 // Quand on revient sur l'app (écran rallumé…), on remet le minuteur à l'heure
-document.addEventListener('visibilitychange', () => { if (!document.hidden && rest.iv) tickRest(); updateElapsed(); });
+let shownDay = todayISO();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && rest.iv) tickRest();
+  updateElapsed();
+  // L'app est restée ouverte depuis la veille : on réaffiche le bon jour
+  if (!document.hidden && shownDay !== todayISO() && $('#sheet-wrap').hidden) { shownDay = todayISO(); render(); }
+});
 
 /* ---------- Démarrage ---------- */
 Cloud.onStatus(() => { const el = $('#sync-status'); if (el) el.textContent = syncLabel(); });
