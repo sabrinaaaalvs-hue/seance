@@ -184,11 +184,14 @@ function savePhoto(file) {
 const units = ex => (ex.muscle === 'Cardio' ? ['min', 'km'] : ['kg', 'reps']);
 const sortedSessions = () => [...db.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt);
 
+const hasValue = st => st.w != null || st.r != null;
+
 function lastFor(exId, excludeId) {
   for (const s of sortedSessions()) {
     if (s.id === excludeId) continue;
     const e = s.entries.find(x => x.exId === exId);
-    if (e && e.sets.length) return { date: s.date, sets: e.sets };
+    const sets = e ? e.sets.filter(hasValue) : [];
+    if (sets.length) return { date: s.date, sets };
   }
   return null;
 }
@@ -462,8 +465,10 @@ function renderLog(id) {
         <header><h3>${h(ex.name)}</h3></header>
         <div class="sets-head"><span>#</span><span>${u1}</span><span>${u2}</span><span></span></div>
         ${setRowsHTML(entry, e, true)}
+        <div class="ex-actions"><button data-act="logset-add" data-e="${e}">＋ Série</button></div>
       </section>`;
     }).join('')}
+    <button class="btn" data-act="pick-ex" data-ctx="log:${s.id}">＋ Ajouter un exercice oublié</button>
     <p class="muted small" style="text-align:center">Les modifications sont enregistrées automatiquement.</p>
     ${dayOfSession(s) >= 0 ? `<a class="btn" href="#/day/${dayOfSession(s)}" style="margin-bottom:10px">Modifier mon programme du ${DAYS[dayOfSession(s)].toLowerCase()}</a>` : ''}
     <button class="btn danger" data-act="log-del" data-id="${s.id}">Supprimer cette séance</button>`;
@@ -497,7 +502,7 @@ function renderExercise(id) {
   const hist = [];
   for (const s of [...db.sessions].sort((a, b) => a.date.localeCompare(b.date) || a.startedAt - b.startedAt)) {
     const e = s.entries.find(x => x.exId === id);
-    if (e && e.sets.length) hist.push({ date: s.date, sets: e.sets, sid: s.id });
+    if (e && e.sets.some(hasValue)) hist.push({ date: s.date, sets: e.sets.filter(hasValue), sid: s.id });
   }
   const useW = hist.some(x => x.sets.some(st => st.w != null));
   const points = hist.map(x => ({ x: x.date, y: Math.max(...x.sets.map(st => (useW ? st.w : st.r) ?? 0)) }));
@@ -869,6 +874,8 @@ function openPicker(ctx) {
 function choose(exId) {
   if (pickCtx === 'session' && db.active) {
     db.active.entries.push(newEntry(exId));
+  } else if (pickCtx && pickCtx.startsWith('log:')) {
+    db.sessions.find(x => x.id === pickCtx.slice(4)).entries.push({ exId, sets: Array.from({ length: 3 }, () => ({ w: null, r: null })) });
   } else if (pickCtx && pickCtx.startsWith('day:')) {
     db.program[+pickCtx.slice(4)].items.push({ exId, sets: 3, reps: '10' });
   }
@@ -938,15 +945,34 @@ function toggleSet(e, s) {
   if (st.r === '' && ir.placeholder) st.r = String(num(ir.placeholder) ?? '');
   if (st.w === '' && st.r === '') { toast('Indique le poids ou les répétitions'); return; }
   st.done = true;
+  db.active.lastSetAt = Date.now();
   save();
   render();
   startRest();
 }
 
+const isFilled = s => s.done || s.w !== '' || s.r !== '';
+
+// Remplit un exercice non coché avec les valeurs suggérées à l'écran (dernière fois, sinon objectif)
+function fillSuggested(entry) {
+  const last = lastFor(entry.exId);
+  entry.sets.forEach((st, i) => {
+    const ref = last ? (last.sets[i] || last.sets[last.sets.length - 1]) : null;
+    st.w = ref?.w != null ? fmt(ref.w) : '';
+    st.r = String((ref ? ref.r : num(entry.target)) ?? '');
+    st.done = true;
+  });
+}
+
 function finishSession() {
   const a = db.active;
+  const blank = a.entries.filter(e => e.sets.length && !e.sets.some(isFilled));
+  if (blank.length && blank.length < a.entries.length) {
+    const list = blank.map(e => '• ' + exById(e.exId).name).join('\n');
+    if (confirm(`Aucune série cochée pour :\n${list}\n\nTu les as faits ?\n\nOK : je les enregistre.\nAnnuler : je ne les compte pas.`)) { blank.forEach(fillSuggested); save(); }
+  }
   const entries = a.entries
-    .map(e => ({ exId: e.exId, sets: e.sets.filter(s => s.done || s.w !== '' || s.r !== '').map(s => ({ w: num(s.w), r: num(s.r) })) }))
+    .map(e => ({ exId: e.exId, sets: e.sets.filter(isFilled).map(s => ({ w: num(s.w), r: num(s.r) })) }))
     .filter(e => e.sets.length);
   if (!entries.length) {
     if (confirm('Aucune série remplie. Abandonner la séance ?')) { db.active = null; save(); location.hash = '#/home'; }
@@ -958,7 +984,7 @@ function finishSession() {
     const max = Math.max(...e.sets.map(s => s.w ?? 0));
     if (prev > 0 && max > prev && exById(e.exId).muscle !== 'Cardio') prs.push(`${exById(e.exId).name} ${fmt(max)} kg`);
   }
-  const session = { id: a.id, date: a.date, startedAt: a.startedAt, title: a.title, duration: Math.max(1, Math.round((Date.now() - a.startedAt) / 60000)), entries };
+  const session = { id: a.id, date: a.date, startedAt: a.startedAt, title: a.title, duration: Math.max(1, Math.round(((a.lastSetAt || Date.now()) - a.startedAt) / 60000)), entries };
   const di = dayOfSession(a);
   if (di >= 0 && !sameExercises(db.program[di].items, a.entries)
     && confirm(`Tu as changé des exercices pendant cette séance.\n\nLes garder dans ton programme du ${DAYS[di].toLowerCase()} pour les prochaines fois ?`)) programFromEntries(di, a.entries);
@@ -1156,6 +1182,7 @@ const actions = {
     if (!confirm('Abandonner la séance ? Les séries saisies seront perdues.')) return;
     db.active = null; save(); stopRest(false); location.hash = '#/home';
   },
+  'logset-add': el => { db.sessions.find(x => x.id === parseHash().params[0]).entries[+el.dataset.e].sets.push({ w: null, r: null }); save(); render(); },
   'logset-del': el => {
     const s = db.sessions.find(x => x.id === parseHash().params[0]);
     const entry = s.entries[+el.dataset.e];
