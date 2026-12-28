@@ -214,7 +214,7 @@ const Cloud = (() => {
           hips: b.hips_cm == null ? null : +b.hips_cm, chest: b.chest_cm == null ? null : +b.chest_cm, arm: b.arm_cm == null ? null : +b.arm_cm,
           thigh: b.thigh_cm == null ? null : +b.thigh_cm, note: b.note || '' })),
       },
-      settings: { rest: R.profile?.rest_seconds ?? 90, lastExport: R.profile?.last_export ? +new Date(R.profile.last_export) : null },
+      settings: { rest: R.profile?.rest_seconds ?? 90, lastExport: R.profile?.last_export ? +new Date(R.profile.last_export) : null, rescued: prev.owner === user.id ? prev.settings?.rescued : undefined },
       active: prev.owner === user.id ? prev.active : null,
     };
   }
@@ -233,8 +233,19 @@ const Cloud = (() => {
     setStatus('syncing');
     try {
       const local = window.getDB();
-      if (local.owner === user.id && pending()) { await flush(); setStatus('syncing'); }
-      const R = await fetchAll();
+      let R;
+      // Les changements locaux partent d'abord. S'il y en a eu pendant le téléchargement, on recommence :
+      // on ne remplace jamais des données pas encore envoyées.
+      for (let tries = 0; ; tries++) {
+        if (local.owner === user.id && pending()) {
+          if (tries === 3) return setStatus(navigator.onLine ? 'error' : 'offline');
+          await flush();
+          if (pending()) { if (status === 'syncing') setStatus('error'); if (status !== 'idle') return; continue; }
+          setStatus('syncing');
+        }
+        R = await fetchAll();
+        if (!(local.owner === user.id && pending())) break;
+      }
       const remoteEmpty = !R.exercises.length;
       const localHasData = local.sessions.length || local.body.entries.length || local.recipes.length || local.food.entries.length;
 
@@ -252,9 +263,9 @@ const Cloud = (() => {
         await flush();
       } else {
         const db = toLocal(R, local);
+        synced = snapshot(db); saveSynced(); // avant l'ajout du catalogue, pour que ses nouveautés soient envoyées
         window.ensureCatalog(db);
         window.setDB(db);
-        synced = snapshot(db); saveSynced();
         await fetchPhotos(db);
         window.setDB(db);
         if (pending()) await flush(); // exercices du catalogue ajoutés depuis

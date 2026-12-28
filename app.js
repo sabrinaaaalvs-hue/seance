@@ -280,12 +280,13 @@ function renderHome() {
   const needBackup = !Cloud.user && db.sessions.length > 0 && (!lastExp || Date.now() - lastExp > 14 * 864e5);
 
   let todayCard;
-  if (db.active) {
+  const active = liveSession();
+  if (active) {
     todayCard = `<div class="card hero">
       <a class="icon-btn hero-gear" href="#/settings" aria-label="Réglages">${gear}</a>
       <p class="eyebrow accent">Séance en cours</p>
-      <h2>${h(db.active.title)}</h2>
-      <p class="muted small" style="margin:0 0 14px">Commencée à ${new Date(db.active.startedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
+      <h2>${h(active.title)}</h2>
+      <p class="muted small" style="margin:0 0 14px">Commencée à ${new Date(active.startedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
       <a class="btn primary" href="#/session">Reprendre la séance</a>
     </div>`;
   } else if (sessionToday()) {
@@ -317,6 +318,7 @@ function renderHome() {
 
   return `<h1 class="sr-only">Accueil</h1>
     ${Install.banner()}
+    ${rescuedNotice()}
     ${needBackup ? `<div class="notice">💾 <span>Pense à faire une sauvegarde de tes données. <a href="#/settings">Exporter</a></span></div>` : ''}
     ${todayCard}
     <div class="card">
@@ -342,7 +344,7 @@ function renderProgram() {
   return `${topBar('Entraînement')}
     ${trainSeg('program')}
     ${db.program.map((d, i) => {
-      const live = db.active && dayOfSession(db.active) === i;
+      const live = liveSession() && dayOfSession(db.active) === i;
       const done = !live && i === di ? sessionToday() : null;
       if (live) d = { name: db.active.title, items: db.active.entries };
       if (done) d = { name: done.title, items: done.entries };
@@ -485,6 +487,7 @@ function renderHistory() {
 function renderLog(id) {
   const s = db.sessions.find(x => x.id === id);
   if (!s) return renderHistory();
+  if (db.settings.rescued === id) { delete db.settings.rescued; persist(); }
   return `${topBar(s.title, { backTo: '#/history', sub: s.duration ? `${s.duration} min` : '' })}
     <label class="field"><span>Date</span><input class="input" type="date" data-bind="logdate" data-id="${s.id}" value="${s.date}"></label>
     ${s.entries.map((entry, e) => {
@@ -949,6 +952,7 @@ function programFromEntries(di, entries) {
 }
 
 function startSession(di) {
+  settleForgotten();
   if (db.active && !confirm('Une séance est déjà en cours. La remplacer par une nouvelle ?')) { location.hash = '#/session'; return; }
   const day = di === '' ? null : db.program[+di];
   db.active = {
@@ -981,6 +985,38 @@ function toggleSet(e, s) {
 }
 
 const isFilled = s => s.done || s.w !== '' || s.r !== '';
+const recordedEntries = a => a.entries
+  .map(e => ({ exId: e.exId, sets: e.sets.filter(isFilled).map(s => ({ w: num(s.w), r: num(s.r) })) }))
+  .filter(e => e.sets.length);
+const durationOf = a => Math.max(1, Math.round(((a.lastSetAt || Date.now()) - a.startedAt) / 60000));
+
+/* Séance oubliée : ouverte et sans activité depuis plus de 6 h, elle n'est plus « en cours » */
+const FORGOTTEN_MS = 6 * 36e5;
+const isForgotten = a => Date.now() - (a.lastSetAt || a.startedAt) > FORGOTTEN_MS;
+const liveSession = () => (db.active && !isForgotten(db.active) ? db.active : null);
+
+// Range une séance oubliée : ce qui a été noté va dans l'historique, une séance vide est retirée
+function settleForgotten() {
+  const a = db.active;
+  if (!a || !isForgotten(a)) return;
+  const entries = recordedEntries(a);
+  db.active = null;
+  if (entries.length) {
+    // Même séance déjà enregistrée (autre appareil) : on complète seulement ce qui manque
+    const twin = db.sessions.find(s => s.date === a.date && s.title === a.title);
+    const missing = twin ? entries.filter(e => !twin.entries.some(t => t.exId === e.exId)) : entries;
+    if (twin) twin.entries.push(...missing);
+    else db.sessions.push({ id: a.id, date: a.date, startedAt: a.startedAt, title: a.title, duration: a.lastSetAt ? durationOf(a) : null, entries });
+    if (missing.length) db.settings.rescued = twin ? twin.id : a.id;
+  }
+  save();
+  if (!location.hash.startsWith('#/session')) render(); else location.hash = '#/home';
+}
+
+function rescuedNotice() {
+  const s = db.settings.rescued && db.sessions.find(x => x.id === db.settings.rescued);
+  return s ? `<div class="notice"><span>Ta séance « ${h(s.title)} » du ${fmtDate(s.date)} n'était pas terminée. Je l'ai rangée dans l'historique. <a href="#/log/${s.id}">Vérifier</a></span></div>` : '';
+}
 
 // Remplit un exercice non coché avec les valeurs suggérées à l'écran (dernière fois, sinon objectif)
 function fillSuggested(entry) {
@@ -1001,9 +1037,7 @@ function finishSession() {
     const list = blank.map(e => '• ' + exById(e.exId).name).join('\n');
     if (confirm(`Aucune série cochée pour :\n${list}\n\nTu les as faits ?\n\nOK : je les enregistre.\nAnnuler : je ne les compte pas.`)) { blank.forEach(fillSuggested); save(); }
   }
-  const entries = a.entries
-    .map(e => ({ exId: e.exId, sets: e.sets.filter(isFilled).map(s => ({ w: num(s.w), r: num(s.r) })) }))
-    .filter(e => e.sets.length);
+  const entries = recordedEntries(a);
   if (!entries.length) {
     if (confirm('Aucune série remplie. Abandonner la séance ?')) { db.active = null; save(); location.hash = '#/home'; }
     return;
@@ -1014,7 +1048,7 @@ function finishSession() {
     const max = Math.max(...e.sets.map(s => s.w ?? 0));
     if (prev > 0 && max > prev && exById(e.exId).muscle !== 'Cardio') prs.push(`${exById(e.exId).name} ${fmt(max)} kg`);
   }
-  const session = { id: a.id, date: a.date, startedAt: a.startedAt, title: a.title, duration: Math.max(1, Math.round(((a.lastSetAt || Date.now()) - a.startedAt) / 60000)), entries };
+  const session = { id: a.id, date: a.date, startedAt: a.startedAt, title: a.title, duration: durationOf(a), entries };
   const di = dayOfSession(a);
   if (di >= 0 && !sameExercises(db.program[di].items, a.entries)
     && confirm(`Tu as changé des exercices pendant cette séance.\n\nLes garder dans ton programme du ${DAYS[di].toLowerCase()} pour les prochaines fois ?`)) programFromEntries(di, a.entries);
@@ -1362,10 +1396,13 @@ $('#import-file').addEventListener('change', ev => {
 });
 
 // Quand on revient sur l'app (écran rallumé…), on remet le minuteur à l'heure
+let pulled = false;
+const canSettle = () => !Cloud.user || (pulled && Cloud.status === 'idle');
 let shownDay = todayISO();
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && rest.iv) tickRest();
   updateElapsed();
+  if (!document.hidden && $('#sheet-wrap').hidden && canSettle()) settleForgotten();
   // L'app est restée ouverte depuis la veille : on réaffiche le bon jour
   if (!document.hidden && shownDay !== todayISO() && $('#sheet-wrap').hidden) { shownDay = todayISO(); render(); }
 });
@@ -1376,6 +1413,8 @@ render();
 Cloud.init(user => {
   if (user && db.settings.localOnly) { delete db.settings.localOnly; persist(); }
   render();
+  if (user && !pulled) { pulled = true; return; } // 2e appel : données du compte récupérées
+  if (canSettle()) settleForgotten();
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
